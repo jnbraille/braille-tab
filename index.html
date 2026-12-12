@@ -309,6 +309,29 @@ body.contrast #app button.homeKey{color:#ffdf00;background:#000;border:3px solid
 .chartGrid.chartWord .chartCard strong{font-size:clamp(25px,3.3vw,40px)}
 .chartGrid.chartWord .cellCodes span{width:auto;font-size:clamp(18px,2.4vw,28px);font-weight:800;letter-spacing:-.035em}
 @media(max-width:540px){.chartGrid:not(.chartWord){grid-template-columns:1fr;--cell:clamp(104px,33vw,140px)}}
+</style><style>
+#app .contrastHeader{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:5px 8px;align-items:center;flex-shrink:0}
+#app.wordLesson .contrastHeader{grid-template-columns:auto minmax(0,1fr) auto auto auto}
+#app .contrastHeader :is(.homeKey,strong,#wordRepeat){grid-row:1 / 3;order:0}
+#app .contrastHeader .quickContrast{grid-area:1 / -3 / 2 / -2;margin:0}
+#app .contrastHeader .stageSettings{grid-area:1 / -2 / 2 / -1}
+#app .contrastHeader .chartOpen{grid-area:2 / -3 / 3 / -1}
+#app .contrastHeader>button:is(.chartOpen,.quickContrast,.stageSettings){min-height:46px;padding:5px 12px}
+.chartTop>div{flex:1}
+.chartTop .quickContrast{background:white;color:var(--accent)}
+.contrast .chartTop .quickContrast[aria-pressed=true]{color:#ffdf00;background:black;border-color:#ffdf00}
+@media(max-width:600px){
+ #app .contrastHeader{column-gap:4px}
+ #app .contrastHeader>button:is(.chartOpen,.quickContrast,.stageSettings){padding:4px 7px}
+ .chartTop{display:grid;grid-template-columns:1fr 1fr;padding:8px}
+ .chartTop>div{grid-column:1/-1}
+ .chartTop button{font-size:18px;padding:5px}
+}
+@media(max-width:480px){
+ #app.wordLesson .contrastHeader{grid-template-columns:auto minmax(0,1fr) auto auto}
+ #app.wordLesson .contrastHeader strong{grid-area:1/2/2/3}
+ #app.wordLesson .contrastHeader #wordRepeat{grid-area:2/2/3/3}
+}
 </style></head><body><main id="app"></main><script>
 'use strict';const $=id=>document.getElementById(id),app=$('app'),KEY='jnbraille.braille-tab.v1';let db={learners:[],active:null},storageOK=true;try{const raw=localStorage.getItem(KEY);if(raw)db=JSON.parse(raw)}catch(e){storageOK=false}let guest={name:'체험 학습',stage:0,progress:{},settings:{gradeChime:true,contrast:false,numbers:true}},stage=0,kind='learn',reverse=false,idx=0,cell=0,dots=new Set(),done=false,score=0,total=0,queue=[],ctx;const stages=['점자 기초','초성','종성','기본 모음','이중 모음','약자','숫자','로마자','종합 학습','자유 점형'];const parse=s=>s.split(' ').map(x=>{let [label,pattern]=x.split(':');return {label,cells:[pattern.split('').map(Number)]}});const data=[parse('1점:1 2점:2 3점:3 4점:4 5점:5 6점:6'),parse('ㄱ:4 ㄴ:14 ㄷ:24 ㄹ:5 ㅁ:15 ㅂ:45 ㅅ:6 ㅈ:46 ㅊ:56 ㅋ:124 ㅌ:125 ㅍ:145 ㅎ:245'),parse('ㄱ:1 ㄴ:25 ㄷ:35 ㄹ:2 ㅁ:26 ㅂ:12 ㅅ:3 ㅇ:2356 ㅈ:13 ㅊ:23 ㅋ:235 ㅌ:236 ㅍ:256 ㅎ:356'),parse('ㅏ:126 ㅑ:345 ㅓ:234 ㅕ:156 ㅗ:136 ㅛ:346 ㅜ:134 ㅠ:146 ㅡ:246 ㅣ:135'),parse('ㅐ:1235 ㅔ:1345 ㅚ:13456 ㅘ:1236 ㅝ:1234 ㅢ:2456'),parse('가:1246 나:14 다:24 마:15 바:45 사:123 자:46 카:124 타:125 파:145 하:245 억:1456 언:23456 얼:2345 연:16 열:1256 영:12456 옥:1346 온:12356 옹:123456 운:1245 울:12346 은:1356 을:2346 인:12345'),parse('1:1 2:12 3:14 4:145 5:15 6:124 7:1245 8:125 9:24 0:245 수표:3456'),parse('a:1 b:12 c:14 d:145 e:15 f:124 g:1245 h:125 i:24 j:245 k:13 l:123 m:134 n:1345 o:135 p:1234 q:12345 r:1235 s:234 t:2345 u:136 v:1236 w:2456 x:1346 y:13456 z:1356 로마자표:356 로마자종료표:256')];
 // Curated examples, not an automatic Korean braille translator.
@@ -317,6 +340,15 @@ function enterCourse(i,title){
  menuPrefix=i===8?'단어 연습':title+' 연습';
  try{if(i===8)wordPractice();else explore(i)}
  finally{if(menuPrefix){const label=menuPrefix;menuPrefix='';say(label)}}
+}
+function announceAction(label){
+ clearTimeout(speechTimer);
+ if(window.speechSynthesis)say(label);
+}
+function spokenAction(label,action){
+ clearTimeout(speechTimer);
+ menuPrefix=label;
+ try{action()}finally{if(menuPrefix){menuPrefix='';announceAction(label)}}
 }
 function withMenu(t){
  const label=menuPrefix;menuPrefix='';
@@ -342,7 +374,9 @@ function readChart(parts){
 function chartButton(course){
  const b=document.createElement('button');
  b.className='chartOpen';b.textContent='점자 일람표';b.setAttribute('aria-haspopup','dialog');
- b.onclick=()=>showChart(course,b);
+ const title=(course===8?'단어':course===3?'모음':stages[course])+' 일람표 보기';
+ b.setAttribute('aria-label',title);
+ b.onclick=()=>showChart(course,b,title);
  return b;
 }
 function chartEntries(course){
@@ -364,7 +398,7 @@ function chartCard(item,writing,course){
  b.innerHTML='<strong>'+item.label+'</strong><span class="patterns" aria-hidden="true">'+marks+'</span><span class="cellCodes">'+cells.map(c=>'<span>'+c.join('')+'점</span>').join('')+'</span>';
  return b;
 }
-function showChart(course,opener){
+function showChart(course,opener,title){
  const word=course===8;
  if(word&&($('wordRepeat').disabled||wordIndex<0))return;
  clearTimeout(speechTimer);
@@ -375,7 +409,11 @@ function showChart(course,opener){
  const heading=word?wordBank[wordIndex].label+' · '+(wordMode==='full'?'풀어쓰기':'약자 사용'):stages[course];
  top.className='chartTop';
  top.innerHTML='<div><h2 id="chartHeading">'+heading+' 점자 일람표</h2><p>'+(writing?'쓰기 방향 · 오른쪽부터':'읽기 방향 · 왼쪽부터')+' · 누르면 점 번호를 읽어 드립니다.</p></div>';
- close.textContent='닫기';close.autofocus=true;close.onclick=()=>panel.close();top.append(close);
+ const contrast=document.createElement('button');
+ wireContrast(contrast);
+ contrast.onclick=()=>{stopChartVoice();applyOption('contrast',!person().settings.contrast)};
+ top.append(contrast);
+ close.textContent='닫기';close.autofocus=true;top.append(close);
  grid.className='chartGrid'+(word?' chartWord':'');
  chartEntries(course).forEach((item,i)=>{
   const card=chartCard(item,writing,course);
@@ -383,8 +421,11 @@ function showChart(course,opener){
   grid.append(card);
  });
  panel.append(top);panel.append(grid);app.append(panel);
- panel.onclose=()=>{stopChartVoice();panel.remove();opener.focus?.({preventScroll:true})};
- panel.showModal();
+ panel.onclose=()=>{panel.remove();opener.focus?.({preventScroll:true})};
+ const dismiss=()=>{stopChartVoice();panel.close();announceAction('닫기')};
+ close.onclick=dismiss;
+ panel.oncancel=e=>{e.preventDefault();dismiss()};
+ panel.showModal();announceAction(title);
 }
 const vowelSpeech={'애':'아, 이, 애','에':'어, 이, 에','얘':'야, 이, 얘','예':'여, 이, 예','외':'오, 이, 외','왜':'와, 이, 왜','웨':'워, 이, 웨','위':'우, 이, 위','의':'으, 이, 의'};
 function speakSymbol(t){say(stage===4?(vowelSpeech[t]||t):t)}
@@ -473,13 +514,14 @@ function watchPortrait(){
  stopPortraitGuide=()=>{layout.removeListener(update);stop();stopPortraitGuide=null};
  update();
 }
-function page(html,cls=''){clearTimeout(speechTimer);if(stopPortraitGuide)stopPortraitGuide();app.className=cls;app.innerHTML=html;window.scrollTo(0,0);theme();if(cls==='lesson'||cls==='wordLesson'){app.setAttribute('data-course',cls==='wordLesson'?8:stage);const header=app.firstElementChild;header.classList.add('contrastHeader');const b=document.createElement('button');wireContrast(b);const gear=document.createElement('button');gear.textContent='설정';gear.className='stageSettings';gear.onclick=openOptions;header.append(chartButton(cls==='wordLesson'?8:stage),b,gear)}}
+function page(html,cls=''){clearTimeout(speechTimer);if(stopPortraitGuide)stopPortraitGuide();app.className=cls;app.innerHTML=html;window.scrollTo(0,0);theme();if(cls==='lesson'||cls==='wordLesson'){app.setAttribute('data-course',cls==='wordLesson'?8:stage);const header=app.firstElementChild;header.classList.add('contrastHeader');const b=document.createElement('button');wireContrast(b);const gear=document.createElement('button');gear.textContent='설정';gear.className='stageSettings';gear.onclick=()=>{openOptions();announceAction('학습 환경 설정')};header.append(b);header.append(gear);header.append(chartButton(cls==='wordLesson'?8:stage))}}
 function wireContrast(b){
  b.type='button';b.className='quickContrast';b.textContent='고대비';
  b.setAttribute('aria-pressed',person().settings.contrast);
  b.onclick=()=>applyOption('contrast',!person().settings.contrast);
 }
 function applyOption(key,on){
+ announceAction(key==='gradeChime'?'채점 안내, '+(on?'효과음':'음성'):(key==='contrast'?'고대비':'점 번호 표시')+(on?' 켜짐':' 꺼짐'));
  person().settings[key]=on;
 
  if(key==='numbers')app.querySelectorAll('#board,.miniBoard').forEach(el=>el.classList.toggle('hide',!on));
@@ -493,7 +535,7 @@ function openOptions(){
  panel.className='stagePanel';panel.setAttribute('aria-labelledby','panelTitle');
  panel.innerHTML='<section class="settingsContent"><h2 id="panelTitle">학습 환경</h2><div id="opts"></div><button id="resumeLesson">연습 계속하기</button></section>';
  app.append(panel);fillOptions();
- $('resumeLesson').onclick=()=>panel.close();
+ $('resumeLesson').onclick=()=>{panel.close();announceAction('연습 계속하기')};panel.oncancel=e=>{e.preventDefault();panel.close();announceAction('닫기')};
  panel.onclose=()=>panel.remove();
  panel.showModal();
 }
@@ -515,7 +557,7 @@ function home(){let p=person();page(`<header class="academyBar">
 <p class="rights">궁금점 탭보드 · © 2026 전남점자도서관 시각장애인학습지원센터. All rights reserved.</p></footer>`,'academy');for(let i=1;i<=8;i++){let b=document.createElement('button');const title=i===3?'모음':i===8?'단어 연습':stages[i];
 const samples=['ㄱ','ㄴ','ㅏ','ㅘ','가','3','a','나무'];
 b.setAttribute('aria-label',i+'단계 '+title);
-b.innerHTML='<span class="sample" aria-hidden="true">'+samples[i-1]+'</span><span class="courseText"><small>0'+i+'단계</small><strong>'+title+'</strong></span><svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>';b.onclick=()=>enterCourse(i,title);$('tiles').append(b)}wireContrast($('homeContrast'));$('settings').onclick=settings}
+b.innerHTML='<span class="sample" aria-hidden="true">'+samples[i-1]+'</span><span class="courseText"><small>0'+i+'단계</small><strong>'+title+'</strong></span><svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>';b.onclick=()=>enterCourse(i,title);$('tiles').append(b)}wireContrast($('homeContrast'));$('settings').onclick=()=>{settings();announceAction('학습 환경 설정')}}
 
 data[5].push({label:'것',cells:[[4,5,6],[2,3,4]]});data[4].push({label:'ㅒ',cells:[[3,4,5],[1,2,3,5]]},{label:'ㅖ',cells:[[3,4]]},{label:'ㅙ',cells:[[1,2,3,6],[1,2,3,5]]},{label:'ㅞ',cells:[[1,2,3,4],[1,2,3,5]]},{label:'ㅟ',cells:[[1,3,4],[1,2,3,5]]});const names={'ㄱ':'기역','ㄴ':'니은','ㄷ':'디귿','ㄹ':'리을','ㅁ':'미음','ㅂ':'비읍','ㅅ':'시옷','ㅇ':'이응','ㅈ':'지읒','ㅊ':'치읓','ㅋ':'키읔','ㅌ':'티읕','ㅍ':'피읖','ㅎ':'히읗','ㅏ':'아','ㅑ':'야','ㅓ':'어','ㅕ':'여','ㅗ':'오','ㅛ':'요','ㅜ':'우','ㅠ':'유','ㅡ':'으','ㅣ':'이','ㅐ':'애','ㅔ':'에','ㅚ':'외','ㅘ':'와','ㅝ':'워','ㅢ':'의','ㅒ':'얘','ㅖ':'예','ㅙ':'왜','ㅞ':'웨','ㅟ':'위'};
 // Compound consonants: each component occupies its own cell.
@@ -530,7 +572,7 @@ function bindDot(button,toggle){
  });
  button.onclick=event=>{if(event.detail===0||!window.PointerEvent)toggle()};
 }
-const extraDots=new Set();let speechTimer,quizMode=false,quizQueue=[],quizTarget=null,quizSolved=false;function explore(s){quizMode=false;quizQueue=[];quizTarget=null;quizSolved=false;stage=s;person().stage=s;save();reverse=false;dots.clear();extraDots.clear();page(`<div class="row"><button id="exit" class="homeKey" aria-label="홈" title="홈"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 17 18 3a3 3 0 0 1 4 0l16 14a2.6 2.6 0 0 1-3.4 4L20 8.4 5.4 21A2.6 2.6 0 0 1 2 17Z"/><path d="M7 22 20 11l13 11v12a3 3 0 0 1-3 3h-6V26h-8v11h-6a3 3 0 0 1-3-3Z"/></svg></button><strong style="text-align:center">${s===3?'모음':stages[s]}</strong></div><div class="row"><button id="reading" aria-pressed="true">읽기 모드</button><button id="writing" aria-pressed="false">쓰기 모드</button></div><div class="row"><button id="learnMode" aria-pressed="true">점형 익히기</button><button id="quizMode" aria-pressed="false">점형 맞추기</button></div><div id="quizPrompt" class="prompt" hidden></div><div class="rotate">태블릿을 세로 방향으로 돌려 주세요.</div><div class="boardShell"><div class="eraseZone" id="eraseLeft" aria-hidden="true"></div><div class="board" id="board" role="group" aria-label="점자 여섯 점"></div><div class="eraseZone" id="eraseRight" aria-hidden="true"></div></div><div class="result" id="result" role="status">점을 눌러 보세요</div><div class="row"><button id="reset">점 지우개</button><button id="repeat">다시 듣기</button><button id="quizCheck" class="primary" hidden>정답 확인</button><button id="quizNext" hidden>다음 문제</button></div>`,'lesson');$('exit').onclick=()=>{clearTimeout(speechTimer);if('speechSynthesis' in window)speechSynthesis.cancel();home()};$('reading').onclick=()=>direction(false);$('writing').onclick=()=>direction(true);$('reset').onclick=eraseDots;for(const id of ['eraseLeft','eraseRight']){let last=0;$(id).addEventListener('click',()=>{let now=performance.now();if(last&&now-last<=450){last=0;eraseDots()}else last=now})};$('repeat').onclick=()=>quizMode?speakSymbol(quizLabel()):announce(true);$('learnMode').onclick=()=>switchQuiz(false);$('quizMode').onclick=()=>switchQuiz(true);$('quizCheck').onclick=checkQuiz;$('quizNext').onclick=nextQuiz;draw();watchPortrait()}
+const extraDots=new Set();let speechTimer,quizMode=false,quizQueue=[],quizTarget=null,quizSolved=false;function explore(s){quizMode=false;quizQueue=[];quizTarget=null;quizSolved=false;stage=s;person().stage=s;save();reverse=false;dots.clear();extraDots.clear();page(`<div class="row"><button id="exit" class="homeKey" aria-label="홈" title="홈"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 17 18 3a3 3 0 0 1 4 0l16 14a2.6 2.6 0 0 1-3.4 4L20 8.4 5.4 21A2.6 2.6 0 0 1 2 17Z"/><path d="M7 22 20 11l13 11v12a3 3 0 0 1-3 3h-6V26h-8v11h-6a3 3 0 0 1-3-3Z"/></svg></button><strong style="text-align:center">${s===3?'모음':stages[s]}</strong></div><div class="row"><button id="reading" aria-pressed="true">읽기 모드</button><button id="writing" aria-pressed="false">쓰기 모드</button></div><div class="row"><button id="learnMode" aria-pressed="true">점형 익히기</button><button id="quizMode" aria-pressed="false">점형 맞추기</button></div><div id="quizPrompt" class="prompt" hidden></div><div class="rotate">태블릿을 세로 방향으로 돌려 주세요.</div><div class="boardShell"><div class="eraseZone" id="eraseLeft" aria-hidden="true"></div><div class="board" id="board" role="group" aria-label="점자 여섯 점"></div><div class="eraseZone" id="eraseRight" aria-hidden="true"></div></div><div class="result" id="result" role="status">점을 눌러 보세요</div><div class="row"><button id="reset">점 지우개</button><button id="repeat">다시 듣기</button><button id="quizCheck" class="primary" hidden>정답 확인</button><button id="quizNext" hidden>다음 문제</button></div>`,'lesson');$('exit').onclick=()=>{clearTimeout(speechTimer);if('speechSynthesis' in window)speechSynthesis.cancel();home();announceAction('홈')};$('reading').onclick=()=>direction(false);$('writing').onclick=()=>direction(true);$('reset').onclick=()=>{eraseDots();announceAction('점 지우개')};for(const id of ['eraseLeft','eraseRight']){let last=0;$(id).addEventListener('click',()=>{let now=performance.now();if(last&&now-last<=450){last=0;eraseDots();announceAction('점 지우개')}else last=now})};$('repeat').onclick=()=>spokenAction('다시 듣기',()=>quizMode?speakSymbol(quizLabel()):announce(true));$('learnMode').onclick=()=>spokenAction('점형 익히기',()=>switchQuiz(false));$('quizMode').onclick=()=>spokenAction('점형 맞추기',()=>switchQuiz(true));$('quizCheck').onclick=checkQuiz;$('quizNext').onclick=()=>spokenAction('다음 문제',nextQuiz);draw();watchPortrait()}
 function eraseDots(){answerOverlay(false,false);clearTimeout(speechTimer);if('speechSynthesis'in window)speechSynthesis.cancel();dots.clear();extraDots.clear();draw();announce(false)}
 function direction(v){reverse=v;$('reading').setAttribute('aria-pressed',!v);$('writing').setAttribute('aria-pressed',v);draw();if($('board').hintActive)answerOverlay(false,true);say(v?'쓰기 모드':'읽기 모드')}
 function answerOverlay(word,show){
@@ -586,7 +628,7 @@ function switchQuiz(v){if(quizMode===v)return;clearTimeout(speechTimer);if('spee
 function nextQuiz(){if(!quizMode)return;if(!quizQueue.length){quizQueue=[...data[stage]];for(let i=quizQueue.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[quizQueue[i],quizQueue[j]]=[quizQueue[j],quizQueue[i]]}if(quizQueue.length>1&&quizQueue[0]===quizTarget)quizQueue.push(quizQueue.shift())}quizTarget=quizQueue.shift();eraseDots();$('quizPrompt').textContent=quizLabel();speakSymbol(quizLabel())}
 function checkQuiz(){if(!quizMode||!quizTarget||quizSolved)return;let ok=matchesCells(quizTarget);let t=ok?'정답입니다.':'빨간 점이 정답입니다.';answerOverlay(false,!ok);quizSolved=ok;$('result').textContent=t;$('quizNext').hidden=!ok;gradeFeedback(ok,t)}
 function stageList(){page('<button id="back" class="homeKey" aria-label="홈" title="홈"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 17 18 3a3 3 0 0 1 4 0l16 14a2.6 2.6 0 0 1-3.4 4L20 8.4 5.4 21A2.6 2.6 0 0 1 2 17Z"/><path d="M7 22 20 11l13 11v12a3 3 0 0 1-3 3h-6V26h-8v11h-6a3 3 0 0 1-3-3Z"/></svg></button><h1>단계별 학습</h1><div class="tiles" id="tiles"></div>');$('back').onclick=home;stages.forEach((s,i)=>{let b=document.createElement('button');let p=person().progress[i];b.textContent=s+(p?' · 최근 평가 '+p.latest+'%':'');b.onclick=()=>menu(i);$('tiles').append(b)})}function menu(s){stage=s;if(s===9)return start(s,'free');person().stage=s;save();let p=person().progress[s];page(`<button id="back">단계 목록</button><h1>${stages[s]}</h1><p>${p?'최근 평가 '+p.latest+'% · 최초 대비 '+(p.latest-p.first)+'%p':'평가 기록 없음'}</p><div class="tiles" id="tiles"></div><p class="muted">단어 조합은 검수용 예시만 제공하며 일부 단계는 준비 중입니다.</p>`);$('back').onclick=stageList;for(let [k,t] of [['learn','점형 익히기'],['make','점형 만들기'],['read','읽기 연습'],['write','쓰기 연습'],['full','단어 풀어쓰기'],['short','단어 약자쓰기'],['test','단계 평가']]){let b=document.createElement('button');b.textContent=t;let available=k==='full'?[3,4,6,7].includes(s):k==='short'?s===5:true;b.disabled=!available;b.onclick=()=>start(s,k);$('tiles').append(b)}}
-function settings(){let p=person();page('<button id="back" class="homeKey" aria-label="홈" title="홈"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 17 18 3a3 3 0 0 1 4 0l16 14a2.6 2.6 0 0 1-3.4 4L20 8.4 5.4 21A2.6 2.6 0 0 1 2 17Z"/><path d="M7 22 20 11l13 11v12a3 3 0 0 1-3 3h-6V26h-8v11h-6a3 3 0 0 1-3-3Z"/></svg></button><section class="settingsContent"><h1>학습 환경</h1><div id="opts"></div></section>','settingsPage');$('back').onclick=home;fillOptions()}function fillOptions(){
+function settings(){let p=person();page('<button id="back" class="homeKey" aria-label="홈" title="홈"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 17 18 3a3 3 0 0 1 4 0l16 14a2.6 2.6 0 0 1-3.4 4L20 8.4 5.4 21A2.6 2.6 0 0 1 2 17Z"/><path d="M7 22 20 11l13 11v12a3 3 0 0 1-3 3h-6V26h-8v11h-6a3 3 0 0 1-3-3Z"/></svg></button><section class="settingsContent"><h1>학습 환경</h1><div id="opts"></div></section>','settingsPage');$('back').onclick=()=>{home();announceAction('홈')};fillOptions()}function fillOptions(){
  const opts=$('opts'),p=person().settings;
  const group=document.createElement('fieldset');group.className='feedbackChoice';
  group.innerHTML='<legend>채점 안내</legend><p>문제는 항상 음성으로 읽어 드립니다.</p>';
@@ -1115,7 +1157,7 @@ const wordBank=[{"label": "나무", "full": ["14", "126", "15", "134"], "short":
 {"label": "현관", "full": ["245", "156", "25", "4", "1236", "25"], "short": ["245", "16", "4", "1236", "25"]}];
 let wordSolved=false;let wordMode='full',wordIndex=-1,wordDots=[],wordReverse=false,wordQueue=[];
 function nextWordIndex(){if(!wordQueue.length){wordQueue=wordBank.map((_,i)=>i);for(let i=wordQueue.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[wordQueue[i],wordQueue[j]]=[wordQueue[j],wordQueue[i]]}if(wordQueue.length>1&&wordQueue[0]===wordIndex)wordQueue.push(wordQueue.shift())}return wordQueue.shift()}
-function wordPractice(){wordSolved=false;person().stage=8;save();wordMode='full';let started=false,closed=false,guided=false,speaking=false,serial=0,delay,watch;const landscape=window.matchMedia('(orientation: landscape)');wordReverse=false;wordDots=Array.from({length:14},()=>new Set());page(`<div class="row"><button id="wordHome" class="homeKey" aria-label="홈" title="홈"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 17 18 3a3 3 0 0 1 4 0l16 14a2.6 2.6 0 0 1-3.4 4L20 8.4 5.4 21A2.6 2.6 0 0 1 2 17Z"/><path d="M7 22 20 11l13 11v12a3 3 0 0 1-3 3h-6V26h-8v11h-6a3 3 0 0 1-3-3Z"/></svg></button><strong style="text-align:center">단어 연습</strong><button id="wordRepeat">다시 듣기</button></div><div class="wordRotate" role="status">태블릿을 가로로<br> 돌려 주세요.</div><div class="wordWait">잠시 후 문제가 나옵니다.</div><div class="row wordControls"><button id="wordFull" aria-pressed="true">풀어쓰기 모드</button><button id="wordShort" aria-pressed="false">약자 사용 모드</button><button id="wordRead" aria-pressed="true">읽기 방향</button><button id="wordWrite" aria-pressed="false">쓰기 방향</button></div><div class="prompt wordControls" id="wordPrompt"></div><div class="wordGrid" id="wordGrid" role="group" aria-label="점자 14칸"></div><div class="result wordControls" id="wordResult" role="status"></div><div class="row wordControls"><button id="wordErase">점 지우개</button><button id="wordCheck" class="primary">정답 확인</button><button id="wordNext">다음 단어</button></div>`,'wordLesson');$('wordHome').onclick=()=>{closed=true;serial++;clearTimeout(delay);clearTimeout(watch);landscape.removeListener(syncOrientation);if('speechSynthesis'in window)speechSynthesis.cancel();home()};$('wordRepeat').onclick=()=>say(wordBank[wordIndex].label);$('wordFull').onclick=()=>wordSwitch('full');$('wordShort').onclick=()=>wordSwitch('short');$('wordRead').onclick=()=>wordDirection(false);$('wordWrite').onclick=()=>wordDirection(true);$('wordErase').onclick=wordClear;$('wordCheck').onclick=wordCheck;$('wordNext').onclick=()=>{wordIndex=nextWordIndex();wordClear();wordPrompt(true)};
+function wordPractice(){wordSolved=false;person().stage=8;save();wordMode='full';let started=false,closed=false,guided=false,speaking=false,serial=0,delay,watch;const landscape=window.matchMedia('(orientation: landscape)');wordReverse=false;wordDots=Array.from({length:14},()=>new Set());page(`<div class="row"><button id="wordHome" class="homeKey" aria-label="홈" title="홈"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 17 18 3a3 3 0 0 1 4 0l16 14a2.6 2.6 0 0 1-3.4 4L20 8.4 5.4 21A2.6 2.6 0 0 1 2 17Z"/><path d="M7 22 20 11l13 11v12a3 3 0 0 1-3 3h-6V26h-8v11h-6a3 3 0 0 1-3-3Z"/></svg></button><strong style="text-align:center">단어 연습</strong><button id="wordRepeat">다시 듣기</button></div><div class="wordRotate" role="status">태블릿을 가로로<br> 돌려 주세요.</div><div class="wordWait">잠시 후 문제가 나옵니다.</div><div class="row wordControls"><button id="wordFull" aria-pressed="true">풀어쓰기 모드</button><button id="wordShort" aria-pressed="false">약자 사용 모드</button><button id="wordRead" aria-pressed="true">읽기 방향</button><button id="wordWrite" aria-pressed="false">쓰기 방향</button></div><div class="prompt wordControls" id="wordPrompt"></div><div class="wordGrid" id="wordGrid" role="group" aria-label="점자 14칸"></div><div class="result wordControls" id="wordResult" role="status"></div><div class="row wordControls"><button id="wordErase">점 지우개</button><button id="wordCheck" class="primary">정답 확인</button><button id="wordNext">다음 단어</button></div>`,'wordLesson');$('wordHome').onclick=()=>{closed=true;serial++;clearTimeout(delay);clearTimeout(watch);landscape.removeListener(syncOrientation);if('speechSynthesis'in window)speechSynthesis.cancel();home();announceAction('홈')};$('wordRepeat').onclick=()=>spokenAction('다시 듣기',()=>say(wordBank[wordIndex].label));$('wordFull').onclick=()=>spokenAction('풀어쓰기 모드',()=>wordSwitch('full'));$('wordShort').onclick=()=>spokenAction('약자 사용 모드',()=>wordSwitch('short'));$('wordRead').onclick=()=>wordDirection(false);$('wordWrite').onclick=()=>wordDirection(true);$('wordErase').onclick=()=>{wordClear();announceAction('점 지우개')};$('wordCheck').onclick=wordCheck;$('wordNext').onclick=()=>{wordIndex=nextWordIndex();wordClear();spokenAction('다음 단어',()=>wordPrompt(true))};
 function firstWord(){
  if(closed||started||!landscape.matches||speaking)return;
  started=true;
@@ -1126,8 +1168,21 @@ function firstWord(){
 function scheduleWord(){
  if(closed||started||speaking||!landscape.matches)return;
  clearTimeout(delay);
- if(guided)delay=setTimeout(firstWord,2000);
- else firstWord();
+ if(!guided){firstWord();return}
+ if(!window.speechSynthesis){delay=setTimeout(firstWord,2000);return}
+ const token=++serial;
+ speaking=true;
+ function afterWait(){
+  if(closed||started||token!==serial||!speaking)return;
+  clearTimeout(watch);speaking=false;
+  if(landscape.matches)delay=setTimeout(firstWord,2000);
+ }
+ try{
+  const waitGuide=new SpeechSynthesisUtterance('잠시 후 문제가 나옵니다.');
+  waitGuide.lang='ko-KR';waitGuide.onend=afterWait;waitGuide.onerror=afterWait;
+  watch=setTimeout(afterWait,9000);
+  window.speechSynthesis.speak(waitGuide);
+ }catch(e){afterWait()}
 }
 function syncOrientation(){
  if(closed)return;
