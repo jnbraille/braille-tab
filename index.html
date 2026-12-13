@@ -441,6 +441,7 @@ function chartButton(course){
  return b;
 }
 function chartEntries(course){
+ if(course===6)return [...data[6].filter(x=>x.label==='수표'),...data[6].filter(x=>x.label!=='수표')];
  if(course!==8)return data[course];
  return wordBank[wordIndex][wordMode].map((dots,i)=>({label:(i+1)+'칸',cells:[[...dots].map(Number)]}));
 }
@@ -453,7 +454,7 @@ function chartCard(item,writing,course){
  const b=document.createElement('button');
  b.className='chartCard';
  const cells=writing?[...item.cells].reverse():item.cells;
- const name=course===7?romanVoice(item.label):course===4?vowelSpeech[names[item.label]]||names[item.label]:course===8?item.label:names[item.label]||item.label;
+ const name=course===4&&item.label==='ㅟ'?'위':course===7?romanVoice(item.label):course===4?vowelSpeech[names[item.label]]||names[item.label]:course===8?item.label:names[item.label]||item.label;
  const nums=['','일','이','삼','사','오','육'];
  const sounds=item.cells.map(c=>c.map(n=>nums[n]).join(', ')+' 점');
  const spoken=course===8?sounds:[name,...sounds];
@@ -494,7 +495,7 @@ function showChart(course,opener,title){
  panel.showModal();menuAction(title);
 }
 const vowelSpeech={'애':'아, 이, 애','에':'어, 이, 에','얘':'야, 이, 얘','예':'여, 이, 예','외':'오, 이, 외','왜':'와, 이, 왜','웨':'워, 이, 웨','위':'우, 이, 위','의':'으이'};
-function speakSymbol(t){say(stage===7?romanVoice(t):stage===4?(vowelSpeech[t]||t):t)}
+function speakSymbol(t){say(stage===4&&quizMode&&t==='위'?'위':stage===7?romanVoice(t):stage===4?(vowelSpeech[t]||t):t)}
 let currentSpeech=null;
 function clearSpeechNotice(){document.getElementById('voiceRetry')?.remove?.()}
 function stopSpeech(){
