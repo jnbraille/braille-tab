@@ -606,7 +606,6 @@ function playSpeech(text,finish,rate=1,followNumber=false){
   try{
    u=new SpeechSynthesisUtterance(text);task.u=u;
    u.lang='ko-KR';u.rate=rate*0.94;u.volume=1;
-   if(text.endsWith('태블릿을 가로로 돌려 주세요.')){u.pitch=1.31;u.rate=1.02}
    if(!attempt){
     const voices=(engine.getVoices?.()||[]).filter(v=>/^ko([-_]|$)/i.test(v.lang));
     const kr=voices.find(v=>v.default&&v.localService)||voices.find(v=>v.localService)||voices.find(v=>v.default);
